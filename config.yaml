@@ -1,0 +1,349 @@
+# ==============================================================================
+# PROJECT CONFIGURATION: Algorithmic Intermediation & U.S. Monetary Policy
+# Paper Reference: Toledo, Dimotta Bré & Montes-Rojas (2026)
+# ==============================================================================
+
+# ------------------------------------------------------------------------------
+# 0. STUDY METADATA AND METHODOLOGICAL NOTES
+# ------------------------------------------------------------------------------
+study_metadata:
+  title: "Algorithmic Intermediation and the International Transmission of U.S. Monetary Policy"
+  authors: "Fernando Toledo, Luis Dimotta Bré, Gabriel Montes-Rojas"
+  date: "July 20, 2026"
+  method_summary: >
+    Theoretical two-region DSGE model with algorithmic heterogeneity 
+    plus a panel regression of equity portfolio flows on U.S. monetary shocks, 
+    algorithmic herding proxy, and a stress-regime indicator (triple interaction).
+  reproducibility_notes: >
+    No large language models, proprietary APIs, or deep learning architectures 
+    are used. All empirical work relies on publicly available macroeconomic and 
+    financial datasets. The theoretical propositions are derived analytically.
+
+# ------------------------------------------------------------------------------
+# 1. CORE PYDANTIC VALIDATION SCHEMAS (Required by validate_study_configuration)
+# ------------------------------------------------------------------------------
+MODEL_PARAMETERS:
+  beta: 0.99
+  sigma: 2.0
+  nu: 1.0
+  psi_T: 0.80
+  gamma_1: 0.16
+  gamma_2: 0.80
+  kappa_F: 0.10
+  xi: 0.20
+  alpha: 0.33
+  delta: 0.025
+  phi_pi: 2.0
+  rho_R: 0.75
+
+COUNTRY_PANEL:
+  iso_codes:
+    - "ARG"
+    - "BRA"
+    - "CHL"
+    - "CHN"
+    - "COL"
+    - "CZE"
+    - "HUN"
+    - "IND"
+    - "IDN"
+    - "MYS"
+    - "MEX"
+    - "NGA"
+    - "PER"
+    - "POL"
+    - "RUS"
+    - "ZAF"
+    - "THA"
+    - "TUR"
+    - "VNM"
+
+METHOD_CONFIG:
+  window_length_quarters: 8
+  vix_threshold: 30
+
+REPRODUCIBILITY:
+  equal_variance_norm: true
+  sign_flip: true
+
+N_observations_herding_spec: 1636
+
+# ------------------------------------------------------------------------------
+# 2. EXTENDED THEORETICAL MODEL CALIBRATION (Table 1 & Text)
+# ------------------------------------------------------------------------------
+theoretical_model_calibration:
+  household_and_production:
+    beta: 0.99
+    sigma: 2.0
+    nu: 1.0
+    delta: 0.025
+    alpha: 0.33
+    note_chi: "χ (disutility of labour) not calibrated; cancels in steady state"
+  financial_intermediation:
+    psi_T: 0.80
+    gamma_1: 0.16
+    gamma_2: 0.80
+    omega: 0.70
+    xi: 0.20
+  information_structure:
+    sigma2_MP: 0.01
+    sigma2_0: 0.05
+    kappa_F: 0.10
+    equal_variance_norm: true
+    note_bayesian_weights: "θ^{MP}, θ^{LOC} are independent of φ under Assumption 1"
+  us_monetary_policy:
+    rho_R: 0.75
+    varphi_pi: 2.0
+    varphi_y: 0.50
+    bar_R: "steady-state nominal rate (determined endogenously in DSGE)"
+    shock_name: "ε_t^{MP}"
+  additional_dsge_params:
+    rho_A: 0.90
+    a_loading: null
+    b_loading: null
+
+# ------------------------------------------------------------------------------
+# 3. AMPLIFICATION FACTOR GRID (Proposition 1, Table 2)
+# ------------------------------------------------------------------------------
+amplification_factor_grid:
+  phi_H_set: [0.6, 0.7, 0.8, 0.9]
+  phi_L_set: [0.1, 0.2, 0.3]
+  formula: "A = sqrt(phi_H / phi_L)"
+  benchmark_case:
+    phi_H: 0.8
+    phi_L: 0.2
+    A: 2.0
+
+# ------------------------------------------------------------------------------
+# 4. STATE-DEPENDENT AMPLIFICATION THRESHOLD (Proposition 3, Eq. 22-23)
+# ------------------------------------------------------------------------------
+state_dependent_threshold:
+  A_info: null
+  A_herd: null
+  sigma0_sq: 0.05
+  kappa_F: 0.10
+  threshold_formula: "phi_star = A_info / [A_herd * (sigma0_sq + kappa_F * (Delta_F)^2)]"
+
+# ------------------------------------------------------------------------------
+# 5. EMPIRICAL SPECIFICATION & SETUP (Section 7)
+# ------------------------------------------------------------------------------
+empirical_specification:
+  crisis_dummy:
+    source_variable: "CBOE VIX"
+    aggregation: "quarterly (average of daily closing values is a reasonable default)"
+    threshold: 30
+    purpose: "Tests Proposition 3: amplification appears only under high stress"
+  herding_proxy_construction:
+    name: "A_herding"
+    raw_data_source: "BIS Locational Banking Statistics — total external asset positions (bank + non-bank)"
+    computation_steps:
+      step_1: "delta_X_it = (X_it - X_i,t-1) / X_i,t-1"
+      step_2: "Benchmark_t = cross-sectional mean of delta_X across all available countries in quarter t"
+      step_3: "A_herding_it = rolling Pearson correlation over trailing 8 quarters between country i’s delta_X and Benchmark"
+      min_observations: 6
+      window_length_quarters: 8
+    lag_for_regression: 1
+  monetary_shock:
+    series_name: "USMPD (San Francisco Fed)"
+    raw_unit: "basis points (change in 2-year Treasury yield around FOMC announcements)"
+    raw_sign_convention: "Positive = tightening (contractionary) surprise (yield rose more than expected)"
+    sign_transformation: "r_raw_quarterly = sum of intra-quarter raw surprises; r_t (quarterly) = - (r_raw_quarterly) / 100"
+    quarterly_aggregation: "sum of intra-quarter FOMC daily surprises before sign-flip"
+    justification_placeholder: "Common practice; alternative should be tested in a robustness note."
+  regression_models:
+    estimator: "within OLS with country fixed effects"
+    main_variance_estimator: "cluster-robust standard errors by country"
+    baseline_equation: "Y_it = α r_t + β A_{i,t-1} + γ (r_t × A_{i,t-1}) + μ_i + ε_it"
+    triple_interaction_equation: >
+      Y_it = α r_t + β A_{i,t-1} + δ Crisis_t 
+      + β₄ (A_{i,t-1}×Crisis_t) + β₅ (r_t×A_{i,t-1}) + β₆ (r_t×Crisis_t) 
+      + γ (r_t×A_{i,t-1}×Crisis_t) + μ_i + ε_it
+    dependent_variable: "Y_it = quarterly equity portfolio flow, USD billions"
+    controls_optional:
+      - "GDP_Growth_Pct"
+      - "CurrentAccount_GDP"
+  sample:
+    frequency: "quarterly"
+    start: "2000Q1"
+    end: "2024Q4"
+    country_list:
+      - "ARG"
+      - "BRA"
+      - "CHL"
+      - "CHN"
+      - "COL"
+      - "CZE"
+      - "HUN"
+      - "IND"
+      - "IDN"
+      - "MYS"
+      - "MEX"
+      - "NGA"
+      - "PER"
+      - "POL"
+      - "RUS"
+      - "ZAF"
+      - "THA"
+      - "TUR"
+      - "VNM"
+    N_observations_herding_spec: 1636
+    unbalanced_note: "China, Malaysia, Nigeria enter later; Vietnam ends 2014Q4"
+  push_factor:
+    variable: "VIX"
+    inclusion: "added as level in Table 5 column 5 to absorb common risk-aversion shifts"
+
+# ------------------------------------------------------------------------------
+# 6. ROBUSTNESS CHECKS (Table 6 / Appendix B)
+# ------------------------------------------------------------------------------
+robustness_checks:
+  inference_variants:
+    two_way_fe: "add year fixed effects alongside country fixed effects"
+    cluster_by_time: "cluster standard errors by quarter instead of country"
+    heteroskedasticity_robust_se: "use White (HC) standard errors, no clustering"
+  influential_observation_treatments:
+    winsorize_Y:
+      percentiles: [1, 99]
+    dynamic_panel: "include one lag of Y_{i,t-1} as regressor"
+  sample_composition_checks:
+    exclude_china: "remove CHN from panel"
+    exclude_GFC:
+      period: "2008Q1-2009Q4"
+      rationale: "most extreme stress episode"
+    exclude_COVID:
+      period: "2020Q1"
+      rationale: "sharpest EM outflow quarter"
+  alternative_regime_and_shock:
+    calendar_year_crisis:
+      definition: "Crisis_t = 1 if year in {2008, 2009, 2020, 2021}"
+      crisis_years: [2008, 2009, 2020, 2021]
+    JK_pure_monetary_shock:
+      source: "Jarociński & Karadi (2020) pure-monetary surprise"
+      sign_flip_applied: true
+  variance_amplification_test:
+    description: >
+      Run baseline mean equation; extract residuals; 
+      regress log(residual²) on A_herding, Crisis, and their interaction
+    expected_interaction_sign: "positive"
+
+# ------------------------------------------------------------------------------
+# 7. SIGNIFICANCE STAR REPORTING THRESHOLDS
+# ------------------------------------------------------------------------------
+significance_stars:
+  p_01: "***"
+  p_05: "**"
+  p_10: "*"
+
+# ------------------------------------------------------------------------------
+# 8. RAW DATA INPUT SCHEMAS
+# ------------------------------------------------------------------------------
+raw_data_schemas:
+  df_flows_raw:
+    description: "Raw quarterly equity portfolio flows before any transformation"
+    columns:
+      Country_ISO3: {dtype: "str", example: "ARG", description: "ISO 3166-1 alpha-3 country code"}
+      Indicator: {dtype: "str", example: "P_F5", description: "BPM6 indicator: portfolio equity + investment fund shares"}
+      Accounting_Entry: {dtype: "str", example: "L_NIL_T", description: "Liabilities, net incurrence of liabilities — total"}
+      Period: {dtype: "str", example: "2000-Q1", description: "Quarter identifier (YYYY-QX)"}
+      Value_USD: {dtype: "float64", example: -1.234e8, description: "Portfolio equity flow in current USD (units)"}
+    transformation_note: "Y_it = Value_USD / 1e9 — dependent variable in USD billions"
+  df_bis_raw:
+    description: "Raw total external asset positions (bank + non-bank) from BIS"
+    columns:
+      Country_ISO3: {dtype: "str", example: "ARG", description: "ISO 3166-1 alpha-3 country code"}
+      Report_Date: {dtype: "str", example: "2000-Q1", description: "Reference quarter (YYYY-QX)"}
+      Counterparty_Sector: {dtype: "str", example: "All", description: "Aggregated sector (banks + non-banks)"}
+      Position_USD: {dtype: "float64", example: 1.20e11, description: "Stock of total external assets, current USD"}
+    transformation_note: >
+      delta_X_it = (Position_USD at t - Position_USD at t-1) / Position_USD at t-1; 
+      Benchmark_t = cross-sectional mean of delta_X; 
+      A_herding_it = rolling 8-quarter Pearson r between country i’s delta_X and Benchmark
+  df_usmpd_raw:
+    description: "Per-FOMC-meeting monetary surprises before sign-flip and quarterly aggregation"
+    columns:
+      Date: {dtype: "datetime64[ns]", example: "2000-02-02", description: "Date of FOMC meeting"}
+      Is_FOMC_Meeting: {dtype: "bool", example: true, description: "Indicator for scheduled FOMC announcement"}
+      Surprise_bps: {dtype: "float64", example: 2.5, description: "Change in 2-year Treasury yield in narrow window (bps). Positive = tightening; Negative = easing."}
+    transformation_note: >
+      r_t (quarterly) = -(sum of intra-quarter Surprise_bps) / 100. 
+      Result: positive r_t = expansionary shock (in percentage points).
+  df_vix_raw:
+    description: "Daily VIX closing values used to construct quarterly crisis dummy"
+    columns:
+      Date: {dtype: "datetime64[ns]", example: "2000-01-03", description: "Trading day"}
+      VIX_Close: {dtype: "float64", example: 25.6, description: "CBOE Volatility Index close, percentage points"}
+    transformation_note: "Average daily VIX each quarter; Crisis_t = 1 if quarterly average > 30"
+  df_macro_raw:
+    description: "Optional control variables (country-quarter) from IMF WEO / IFS"
+    columns:
+      Country_ISO3: {dtype: "str", example: "ARG"}
+      Period: {dtype: "str", example: "2000-Q1"}
+      GDP_growth: {dtype: "float64", example: 2.3, description: "Real GDP growth, year-on-year, percent"}
+      CA_GDP: {dtype: "float64", example: -3.5, description: "Current account balance as % of GDP"}
+
+# ------------------------------------------------------------------------------
+# 9. PLOT CONSTRUCTION PARAMETERS
+# ------------------------------------------------------------------------------
+plot_construction:
+  figure_1:
+    title: "Amplification Factor A = sqrt(φ_H / φ_L)"
+    x_axis: "φ_H (high homogeneity)"
+    y_axis: "Amplification Factor A"
+    curves: "one curve per φ_L ∈ {0.1, 0.2, 0.3}"
+    note: "Placeholder figure; shape derived from closed-form expression"
+  figure_2:
+    title: "State-Dependent Threshold φ*"
+    x_axis: "ΔF = |F_t - F̄| (Fundamentals deviation)"
+    y_axis: "φ* (threshold homogeneity)"
+    curve_shape: "monotonically decreasing"
+    note: "Placeholder figure; region above curve = amplification, below = attenuation"
+
+# ------------------------------------------------------------------------------
+# 10. SYSTEM EXCLUSION SETTINGS (EXPLICITLY NONE)
+# ------------------------------------------------------------------------------
+llm_configuration:
+  used: false
+  note: "No large language model, API, or prompt template is employed in this study."
+  llm_name: null
+  llm_api_key: null
+  llm_settings: null
+  prompt_templates: null
+
+network_architecture_and_training:
+  used: false
+  note: "No deep learning or neural network architecture is employed."
+  algorithmic_fund_algorithm:
+    type: "closed-form linear rule"
+    description: "Bayesian signal extraction followed by static mean-variance lending (Eq. 13, Eq. 16)"
+    training: null
+    hyperparameters: null
+  herding_proxy_algorithm:
+    type: "rolling Pearson correlation"
+    description: "Correlates country-level position changes with a global benchmark over 8-quarter windows"
+    training: null
+
+# ------------------------------------------------------------------------------
+# 11. DATA PRE-PROCESSING PARAMETERS
+# ------------------------------------------------------------------------------
+data_preprocessing:
+  flows:
+    missing_handling: "drop quarter if flow is missing (panel is unbalanced)"
+    scaling: "Value_USD / 1e9 -> Y_it in USD billions"
+    outlier_treatment: "winsorize at 1st/99th percentiles (optional, robustness check)"
+  bis_positions:
+    aggregation: "if disaggregated by sector, sum to 'All' total external assets"
+    pct_change: "delta_X_it = (X_it - X_i,t-1) / X_i,t-1"
+    benchmark: "mean over available countries in quarter t"
+    rolling_window: 8
+    min_pairs: 6
+    lag: 1
+  usmpd:
+    quarterly_aggregation: "sum of intra-quarter FOMC surprises before sign-flip"
+    sign_flip: true
+    unit_conversion: "divide by 100 to convert basis points to percentage points"
+  vix:
+    daily_to_quarterly: "mean of daily close values within quarter"
+    threshold_crisis: 30
+  macro_controls:
+    alignment: "merge on Country_ISO3 and Period"
+    potential_frequency_gap: "if annual data only, interpolate to quarterly"
+
