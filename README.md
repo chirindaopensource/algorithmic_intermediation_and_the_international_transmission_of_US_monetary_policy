@@ -89,17 +89,19 @@ The precision of local fundamental signals is state-dependent: $\sigma_{LOC,t}^2
 
 ## Methodology Implemented
 
+The key steps in the proposed research methodology can be summed as follows:
+
+1.  **Theoretical Derivation:** Symbolically constructs the DSGE micro-foundations, applies continuum integration to derive the aggregate lending rule, and proves the variance amplification and state-dependent threshold propositions.
+2.  **Data Cleansing & Alignment:** Harmonizes raw IMF BPM6 equity flows, BIS Locational Banking Statistics, USMPD high-frequency shocks, and CBOE VIX data to a strict quarterly `PeriodIndex`.
+3.  **Shock & Regime Engineering:** Sign-flips the USMPD yield surprises ($r_t = - \text{Surprise\\_bps} / 100$) so positive values denote expansionary shocks. Constructs the binary stress regime dummy $\text{Crisis}_t = \mathbb{I}(\text{VIX} > 30)$.
+4.  **Herding Proxy Construction:** Computes the 8-quarter rolling Pearson correlation of country-level external position changes against a global cross-sectional benchmark, lagging the result by one quarter ($\text{A\\_herding}_{i,t-1}$).
+5.  **Econometric Estimation:** Fits the baseline and saturated triple-interaction panel models to isolate the conditional amplification effect of algorithmic homogeneity during stress regimes.
+6.  **Second-Moment Variance Testing:** Extracts mean-equation residuals and regresses $\log(\hat{\varepsilon}_{it}^2 + \epsilon)$ on the herding-crisis interaction to test dispersion amplification.
+
 The illustration below shows the Inputs-Processes and Outputs of the proposed research methodology:
 <div align="center">
   <img src="https://github.com/chirindaopensource/algorithmic_intermediation_and_the_international_transmission_of_US_monetary_policy/blob/main/algorithmic_intermediation_and_the_international_transmission_of_US_monetary_policy_ipo_main_two.png" alt="Pipeline Architecture" width="100%">
 </div>
-
-1.  **Theoretical Derivation:** Symbolically constructs the DSGE micro-foundations, applies continuum integration to derive the aggregate lending rule, and proves the variance amplification and state-dependent threshold propositions.
-2.  **Data Cleansing & Alignment:** Harmonizes raw IMF BPM6 equity flows, BIS Locational Banking Statistics, USMPD high-frequency shocks, and CBOE VIX data to a strict quarterly `PeriodIndex`.
-3.  **Shock & Regime Engineering:** Sign-flips the USMPD yield surprises ($r_t = - \text{Surprise\_bps} / 100$) so positive values denote expansionary shocks. Constructs the binary stress regime dummy $\text{Crisis}_t = \mathbb{I}(\text{VIX} > 30)$.
-4.  **Herding Proxy Construction:** Computes the 8-quarter rolling Pearson correlation of country-level external position changes against a global cross-sectional benchmark, lagging the result by one quarter ($A\_herding_{i,t-1}$).
-5.  **Econometric Estimation:** Fits the baseline and saturated triple-interaction panel models to isolate the conditional amplification effect of algorithmic homogeneity during stress regimes.
-6.  **Second-Moment Variance Testing:** Extracts mean-equation residuals and regresses $\log(\hat{\varepsilon}_{it}^2 + \epsilon)$ on the herding-crisis interaction to test dispersion amplification.
 
 ## Core Components (Notebook Structure)
 
