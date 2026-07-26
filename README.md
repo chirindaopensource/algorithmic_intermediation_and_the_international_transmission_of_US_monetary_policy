@@ -423,8 +423,8 @@ This top-level callable manages the full research lifecycle:
 2.  **Tasks 1–3:** Executes symbolic derivations for the New Keynesian core, intermediary blocks, continuum aggregation, and analytical propositions.
 3.  **Task 4:** Assembles baseline calibration parameters and computes Table 2's amplification factor grid.
 4.  **Task 6:** Validates structural schemas, column types, and observation counts across all five raw DataFrames.
-5.  **Tasks 7–8:** Cleanses portfolio flows, aggregates BIS positions, sign-flips high-frequency monetary surprises ($r_t = - \text{Surprise\_bps} / 100$), constructs the quarterly VIX Crisis dummy ($\mathbb{I}(\text{VIX} > 30)$), and aligns temporal indices.
-6.  **Task 9:** Computes the 8-quarter rolling Pearson correlation $A\_herding$ proxy and applies a 1-quarter lag.
+5.  **Tasks 7–8:** Cleanses portfolio flows, aggregates BIS positions, sign-flips high-frequency monetary surprises ($r_t = - \text{Surprise\\_bps} / 100$), constructs the quarterly VIX Crisis dummy ($\mathbb{I}(\text{VIX} > 30)$), and aligns temporal indices.
+6.  **Task 9:** Computes the 8-quarter rolling Pearson correlation $\text{A\\_herding}$ proxy and applies a 1-quarter lag.
 7.  **Task 10:** Merges features into a MultiIndex panel and generates two-way and three-way interaction terms exogenously.
 8.  **Tasks 11–12:** Estimates fixed-effects Panel OLS models for Columns 1–5 and compiles the formatted Table 5.
 9.  **Task 14:** Executes the 12 pre-registered robustness checks for Table 6.
