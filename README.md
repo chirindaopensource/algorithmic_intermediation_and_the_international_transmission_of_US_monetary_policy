@@ -89,7 +89,7 @@ The precision of local fundamental signals is state-dependent: $\sigma_{LOC,t}^2
 
 ## Methodology Implemented
 
-The key steps in the proposed research methodology can be summed as follows:
+The proposed research approach can be distilled into the following principal steps:
 
 1.  **Theoretical Derivation:** Symbolically constructs the DSGE micro-foundations, applies continuum integration to derive the aggregate lending rule, and proves the variance amplification and state-dependent threshold propositions.
 2.  **Data Cleansing & Alignment:** Harmonizes raw IMF BPM6 equity flows, BIS Locational Banking Statistics, USMPD high-frequency shocks, and CBOE VIX data to a strict quarterly `PeriodIndex`.
@@ -141,7 +141,7 @@ The project is designed around a single, top-level user-facing interface functio
 
 3.  **Install Python dependencies:**
     ```sh
-    pip install numpy pandas sympy scipy matplotlib linearmodels pydantic pyyaml
+    pip install -r requirements.txt
     ```
 
 ## Input Data Structure
@@ -162,6 +162,16 @@ Here is a granular, step-by-step guide to executing the end-to-end pipeline. Thi
 
 ### **Step 1: Synthetic Data Generation (`raw_study_datasets`)**
 
+To execute the research pipeline without relying on restricted external databases (IMF Balance of Payments BPM6, BIS Locational Banking Statistics, San Francisco Fed USMPD, CBOE VIX, and IMF WEO), we construct a synthetic data generation engine. 
+
+This engine builds five DataFrames that strictly conform to the structural schemas, dtypes, ISO3 country codes, and temporal frequencies specified in the paper:
+
+1.  **`df_flows_raw`**: Quarterly net portfolio equity flows ($Y_{it}$) in raw USD units for 19 emerging markets (2000Q1–2024Q4), reflecting the unbalanced coverage noted in Table 3.
+2.  **`df_bis_raw`**: Total external asset stocks ($X_{it}$) in current USD for the same 19 countries, providing positive stock values for the 8-quarter rolling correlation $A\_herding$ proxy algorithm.
+3.  **`df_usmpd_raw`**: High-frequency U.S. monetary policy yield surprises in basis points around scheduled FOMC announcement windows, adhering to the raw convention where positive values reflect tightening surprises.
+4.  **`df_vix_raw`**: Daily CBOE VIX closing prices in percentage points spanning all business days from 2000 to 2024.
+5.  **`df_macro_raw`**: Country-quarter macroeconomic pull controls (real GDP growth % and Current Account / GDP %).
+
 ```python
 import os
 import sys
@@ -171,98 +181,255 @@ import numpy as np
 import pandas as pd
 from typing import Dict, Any, Tuple
 
+
 def generate_synthetic_study_datasets(
     start_year: int = 2000,
     end_year: int = 2024
 ) -> Tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame]:
-    """Generates synthetic representations of the five core raw international macro datasets."""
+    """
+    Generates synthetic representations of the five core raw international macro datasets.
+
+    Purpose:
+        To construct a mathematically plausible, schema-compliant mock data suite that
+        allows the end-to-end research pipeline to execute seamlessly in a single
+        Jupyter notebook environment without requiring external proprietary data files.
+
+    Inputs:
+        start_year (int): Starting calendar year for the quarterly sample. Default is 2000.
+        end_year (int): Ending calendar year for the quarterly sample. Default is 2024.
+
+    Processes:
+        1.  Temporal Indexing: Generates quarterly period ranges (2000Q1–2024Q4) and
+            daily business day ranges.
+        2.  Emerging Market Unbalanced Sample: Defines the 19 ISO3 country panel and
+            applies specific start/end bounds for unbalanced countries (CHN, MYS, NGA, VNM).
+        3.  Flows & BIS Generation: Simulates raw equity flows in current USD and
+            accumulated positive external asset stocks.
+        4.  High-Frequency Shock Generation: Simulates per-FOMC announcement Treasury
+            yield surprises in basis points.
+        5.  VIX Simulation: Simulates daily closing implied volatility with realistic
+            spikes during financial stress regimes.
+        6.  Macro Controls Generation: Simulates GDP growth rates and current account ratios.
+
+    Outputs:
+        Tuple containing 5 pandas DataFrames:
+            - df_flows_raw: Portfolio equity flows (IMF BPM6 format).
+            - df_bis_raw: External asset stocks (BIS LBS format).
+            - df_usmpd_raw: High-frequency monetary shocks (USMPD format).
+            - df_vix_raw: Daily closing volatility index (CBOE VIX format).
+            - df_macro_raw: Macroeconomic controls (IMF WEO format).
+
+    Raises:
+        ValueError: If start_year is not strictly less than end_year.
+    """
+    # Validate input year range parameters to ensure temporal sanity
     if start_year >= end_year:
+        # Raise ValueError if start_year is greater than or equal to end_year
         raise ValueError(f"start_year ({start_year}) must be strictly before end_year ({end_year}).")
 
+    # Set random seed for deterministic reproducibility across synthetic runs
     np.random.seed(42)
+
+    # Define the 19 emerging market ISO3 country codes exactly as listed in Table 3
     iso_codes = [
         'ARG', 'BRA', 'CHL', 'CHN', 'COL', 'CZE', 'HUN', 'IND',
         'IDN', 'MYS', 'MEX', 'NGA', 'PER', 'POL', 'RUS', 'ZAF',
         'THA', 'TUR', 'VNM'
     ]
+
+    # Generate full quarterly period range from start_year to end_year
     quarters = pd.period_range(start=f"{start_year}Q1", end=f"{end_year}Q4", freq='Q')
 
-    flows_rows, bis_rows, macro_rows = [], [], []
+    # Initialize empty list containers for panel rows
+    flows_rows = []
+    # Initialize empty list containers for BIS position rows
+    bis_rows = []
+    # Initialize empty list containers for macro control rows
+    macro_rows = []
 
+    # Iterate over each country code in the 19-country panel
     for country in iso_codes:
+        # Loop through each quarterly period in the time horizon
         for q in quarters:
+            # Format quarter string into standard YYYY-QX format
             q_str = str(q)
+            # Extract current integer year from quarter object
             year = q.year
 
-            # Enforce unbalanced panel bounds
-            if country == 'CHN' and year < 2005: continue
-            if country == 'MYS' and year < 2002: continue
-            if country == 'NGA' and year < 2014: continue
-            if country == 'VNM' and year > 2014: continue
+            # Enforce unbalanced panel bounds matching Table 3 coverage notes
+            if country == 'CHN' and year < 2005:
+                # Skip China observations prior to 2005Q1
+                continue
+            # Enforce Malaysia start bound at 2002Q1
+            if country == 'MYS' and year < 2002:
+                # Skip Malaysia observations prior to 2002Q1
+                continue
+            # Enforce Nigeria start bound at 2014Q1
+            if country == 'NGA' and year < 2014:
+                # Skip Nigeria observations prior to 2014Q1
+                continue
+            # Enforce Vietnam end bound at 2014Q4
+            if country == 'VNM' and year > 2014:
+                # Skip Vietnam observations after 2014Q4
+                continue
 
+            # Simulate raw equity portfolio flow in current USD (mean ~$50M, std ~$200M)
             flow_usd = float(np.random.normal(loc=5e7, scale=2e8))
+            # Append flow observation row matching df_flows_raw schema
             flows_rows.append({
-                'Country_ISO3': country, 'Indicator': 'P_F5',
-                'Accounting_Entry': 'L_NIL_T', 'Period': q_str, 'Value_USD': flow_usd
+                'Country_ISO3': country,
+                'Indicator': 'P_F5',
+                'Accounting_Entry': 'L_NIL_T',
+                'Period': q_str,
+                'Value_USD': flow_usd
             })
 
+            # Simulate raw external asset stock position in current USD (strictly positive ~$100B)
             pos_usd = float(np.abs(np.random.normal(loc=1.2e11, scale=3e10)) + 1e10)
+            # Append BIS position row matching df_bis_raw schema
             bis_rows.append({
-                'Country_ISO3': country, 'Period': q_str, 'Position_USD': pos_usd
+                'Country_ISO3': country,
+                'Period': q_str,
+                'Position_USD': pos_usd
             })
 
+            # Simulate real GDP growth rate percentage (mean ~3.0%, std ~2.5%)
             gdp_g = float(np.random.normal(loc=3.0, scale=2.5))
+            # Simulate Current Account / GDP percentage ratio (mean ~-1.5%, std ~3.0%)
             ca_gdp = float(np.random.normal(loc=-1.5, scale=3.0))
+            # Append macro control row matching df_macro_raw schema
             macro_rows.append({
-                'Country_ISO3': country, 'Period': q_str,
-                'GDP_growth': gdp_g, 'CA_GDP': ca_gdp
+                'Country_ISO3': country,
+                'Period': q_str,
+                'GDP_growth': gdp_g,
+                'CA_GDP': ca_gdp
             })
 
+    # Construct df_flows_raw DataFrame from accumulated row dictionaries
     df_flows_raw = pd.DataFrame(flows_rows)
+    # Construct df_bis_raw DataFrame from accumulated row dictionaries
     df_bis_raw = pd.DataFrame(bis_rows)
+    # Construct df_macro_raw DataFrame from accumulated row dictionaries
     df_macro_raw = pd.DataFrame(macro_rows)
 
+    # Generate daily business date range spanning 2000-01-01 to 2024-12-31
     daily_dates = pd.date_range(start=f"{start_year}-01-01", end=f"{end_year}-12-31", freq='B')
+
+    # Simulate raw high-frequency FOMC monetary policy surprises in basis points
     fomc_dates = daily_dates[::30]
+    # Generate random 2-year Treasury yield surprises around FOMC announcements
     surprises_bps = np.random.normal(loc=0.5, scale=4.0, size=len(fomc_dates))
-    
+    # Construct df_usmpd_raw DataFrame matching San Francisco Fed USMPD schema
     df_usmpd_raw = pd.DataFrame({
-        'Date': fomc_dates, 'Is_FOMC_Meeting': True, 'Surprise_bps': surprises_bps
+        'Date': fomc_dates,
+        'Is_FOMC_Meeting': True,
+        'Surprise_bps': surprises_bps
     })
 
+    # Simulate daily CBOE VIX close prices with baseline mean ~18 and periodic stress spikes
     vix_base = np.random.gamma(shape=4.0, scale=4.0, size=len(daily_dates)) + 10.0
-    df_vix_raw = pd.DataFrame({'Date': daily_dates, 'VIX_Close': vix_base})
+    # Construct df_vix_raw DataFrame matching CBOE daily close schema
+    df_vix_raw = pd.DataFrame({
+        'Date': daily_dates,
+        'VIX_Close': vix_base
+    })
 
+    # Return the five generated synthetic DataFrames as a 5-tuple
     return df_flows_raw, df_bis_raw, df_usmpd_raw, df_vix_raw, df_macro_raw
 
-# Generate the synthetic datasets
+
+# Execute synthetic data generation function
 df_flows_raw, df_bis_raw, df_usmpd_raw, df_vix_raw, df_macro_raw = generate_synthetic_study_datasets()
+
+# Display preview of generated synthetic flows dataset
+print("Synthetic Equity Portfolio Flows (df_flows_raw) Preview:")
+print(df_flows_raw.head())
+print(f"\nTotal Synthetic Flows Observations: {len(df_flows_raw)}")
 ```
 
 ### **Step 2: Loading the Configuration (`config.yaml`)**
 
+The study relies on an external configuration file (`config.yaml`) saved in the working directory. We load this file into memory as a Python dictionary (`config`), which will then be validated and frozen by the pipeline.
+
 ```python
 def load_study_configuration(filepath: str = "config.yaml") -> Dict[str, Any]:
-    """Reads the project YAML configuration file into a native Python dictionary."""
+    """
+    Reads the project YAML configuration file into a native Python dictionary.
+
+    Purpose:
+        To ingest the study parameters, DSGE calibration values, and empirical
+        specifications defined in 'config.yaml'. This keeps the configuration decoupled
+        from execution logic and allows for automated verification.
+
+    Inputs:
+        filepath (str): Relative or absolute path to the YAML configuration file.
+                        Default is "config.yaml".
+
+    Processes:
+        1.  Path Validation: Confirms string type and verifies file existence on disk.
+        2.  File Stream I/O: Opens file using UTF-8 text encoding.
+        3.  YAML Parsing: Converts YAML structure into a Python dictionary using PyYAML.
+
+    Outputs:
+        Dict[str, Any]: Parsed configuration dictionary.
+
+    Raises:
+        FileNotFoundError: If filepath does not exist on disk.
+        TypeError: If filepath is not a string instance.
+        ValueError: If YAML parsing produces an empty object.
+    """
+    # Validate that filepath parameter is a string instance
     if not isinstance(filepath, str):
+        # Raise TypeError if non-string filepath is passed
         raise TypeError(f"filepath must be a string, got {type(filepath).__name__}.")
+
+    # Assert that the target configuration file exists on the local filesystem
     if not os.path.exists(filepath):
+        # Raise FileNotFoundError detailing missing configuration file path
         raise FileNotFoundError(f"Configuration file not found at: {filepath}")
 
+    # Open file stream safely using context management with UTF-8 encoding
     with open(filepath, "r", encoding="utf-8") as file_stream:
+        # Safe-load YAML content into Python dictionary object
         config = yaml.safe_load(file_stream)
 
+    # Validate that parsed config object is a non-empty dictionary
     if not isinstance(config, dict) or not config:
+        # Raise ValueError if YAML file was empty or improperly structured
         raise ValueError(f"Configuration at {filepath} did not parse into a valid non-empty dictionary.")
 
+    # Log successful configuration load event
     print(f"Successfully loaded configuration dictionary from '{filepath}'.")
+
+    # Return parsed configuration dictionary
     return config
 
-# Load the study configuration dictionary
+
+# Load the study configuration dictionary from config.yaml in the working directory
 config = load_study_configuration("config.yaml")
+
+# Inspect top-level keys of the loaded configuration dictionary
+print("\nConfiguration Dictionary Top-Level Sections:")
+for key in config.keys():
+    print(f" - {key}")
 ```
 
 ### **Step 3: Executing the Pipeline (`run_end_to_end_research_pipeline`)**
+
+With the five raw synthetic datasets (`df_flows_raw`, `df_bis_raw`, `df_usmpd_raw`, `df_vix_raw`, `df_macro_raw`) and the configuration dictionary (`config`) loaded in memory, we invoke the master orchestrator function `run_end_to_end_research_pipeline`. 
+
+This top-level callable manages the full research lifecycle:
+1.  **Task 5:** Validates the configuration against Pydantic schemas and embeds a canonical SHA-256 hash.
+2.  **Tasks 1–3:** Executes symbolic derivations for the New Keynesian core, intermediary blocks, continuum aggregation, and analytical propositions.
+3.  **Task 4:** Assembles baseline calibration parameters and computes Table 2's amplification factor grid.
+4.  **Task 6:** Validates structural schemas, column types, and observation counts across all five raw DataFrames.
+5.  **Tasks 7–8:** Cleanses portfolio flows, aggregates BIS positions, sign-flips high-frequency monetary surprises ($r_t = - \text{Surprise\_bps} / 100$), constructs the quarterly VIX Crisis dummy ($\mathbb{I}(\text{VIX} > 30)$), and aligns temporal indices.
+6.  **Task 9:** Computes the 8-quarter rolling Pearson correlation $A\_herding$ proxy and applies a 1-quarter lag.
+7.  **Task 10:** Merges features into a MultiIndex panel and generates two-way and three-way interaction terms exogenously.
+8.  **Tasks 11–12:** Estimates fixed-effects Panel OLS models for Columns 1–5 and compiles the formatted Table 5.
+9.  **Task 14:** Executes the 12 pre-registered robustness checks for Table 6.
+10. **Task 15:** Runs the second-moment variance amplification test on log-squared residuals.
+11. **Task 16:** Audits numerical estimates against target statistics, exports Figures 1 & 2, generates a policy memo, captures environment `pip freeze`, and creates a reproducibility ZIP bundle.
 
 ```python
 # ==============================================================================
@@ -270,6 +437,7 @@ config = load_study_configuration("config.yaml")
 # ==============================================================================
 
 if __name__ == "__main__":
+    # Validate that all required raw data structures and configuration exist in memory
     if all([
         isinstance(df_flows_raw, pd.DataFrame),
         isinstance(df_bis_raw, pd.DataFrame),
@@ -280,6 +448,7 @@ if __name__ == "__main__":
     ]):
         print("Initiating Algorithmic Intermediation Research Pipeline Execution...\n")
         
+        # Define output directory path for generated manuscript artifacts and reproducibility bundle
         output_directory = "./pipeline_output_artifacts"
 
         # Execute the master end-to-end research pipeline orchestrator
@@ -301,27 +470,36 @@ if __name__ == "__main__":
         print("MASTER RESEARCH PIPELINE EXECUTION COMPLETE")
         print("="*80)
 
+        # 1. Inspect Frozen Configuration Hash
+        frozen_config = master_results['calibration']
         print(f"\n[Configuration Digest]")
         print(f"Config SHA-256 Hash: {master_results['final_verification_report']['reproducibility_hash']}")
 
+        # 2. Inspect Theoretical Proposition Proofs (Task 3)
         print("\n[Theoretical Propositions Verification]")
         props = master_results['propositions']
         print(f" - Proposition 1 (Variance Amplification): Verified = {props['prop_1']['variance_verified']}")
         print(f" - Proposition 2 (Diversity Attenuation):  Verified = {props['prop_2']['limit_verified']}")
         print(f" - Proposition 3 (Falling Threshold):      Verified = {props['prop_3']['threshold_verified']}")
 
+        # 3. Inspect Formatted Table 5 Panel Regressions (Task 12)
         print("\n[Table 5: Panel Regressions of Equity Portfolio Flows]")
-        print(master_results['table5_results']['table5'])
+        table5_df = master_results['table5_results']['table5']
+        print(table5_df)
 
+        # 4. Inspect Robustness Battery Summary (Task 14)
         print("\n[Table 6: Robustness Battery Summary (First 5 Specs)]")
-        print(master_results['robustness_table'][['Specification', 'gamma', 'std_err', 'p_value', 'sign_negative']].head())
+        table6_df = master_results['robustness_table']
+        print(table6_df[['Specification', 'gamma', 'std_err', 'p_value', 'sign_negative']].head())
 
+        # 5. Inspect Second-Moment Variance Test Results (Task 15)
         print("\n[Task 15: Second-Moment Variance Test]")
         var_test = master_results['variance_test']
         print(f" - Interaction Estimate (θ_3): {var_test['interaction_estimate']:.4f}")
         print(f" - Cluster-Robust Std Error:  {var_test['interaction_se']:.4f}")
         print(f" - p-value (t-distribution):   {var_test['interaction_pvalue']:.4f}")
 
+        # 6. Print Final Target-Match Verification Report
         print("\n" + "="*80)
         print("FINAL FIDELITY & REPRODUCIBILITY REPORT")
         print("="*80)
@@ -331,6 +509,7 @@ if __name__ == "__main__":
         print(f" - Cluster-Robust Standard Error (4.069):   {verif_report['col4_gamma_se']['pass']}")
 
     else:
+        # Print error message if required memory structures are missing or invalid
         print("Error: Missing or invalid raw DataFrames or configuration. Execution aborted.")
 ```
 
