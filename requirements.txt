@@ -1,0 +1,217 @@
+# ==============================================================================#
+#  requirements.txt
+#
+#  Project : Algorithmic Intermediation and the International Transmission of
+#            U.S. Monetary Policy — reference implementation
+#  Paper   : Toledo, F., Dimotta Bré, L., & Montes-Rojas, G. (2026),
+#            arXiv:2607.15385
+#  Author  : CS Chirinda
+#  License : MIT
+#  Version : 1.0.0
+#
+#  ---------------------------------------------------------------------------
+#  INTERPRETER CONTRACT
+#  ---------------------------------------------------------------------------
+#  Supported : CPython >=3.11, <3.14   (reference interpreter: CPython 3.12)
+#  Rationale : numpy 2.4.x, scipy 1.16.x and matplotlib 3.11.x all declare
+#              Requires-Python >=3.11; pandas 2.3.x and pydantic 2.13.x are
+#              satisfied on the same interval. The module uses only typing
+#              constructs available from 3.9 onward, so the binding constraint
+#              is the compiled scientific stack, not the language surface.
+#
+#  ---------------------------------------------------------------------------
+#  PLATFORM / ABI NOTES  (material for reproducibility)
+#  ---------------------------------------------------------------------------
+#  * Linux wheels for this pin set are manylinux2014 (glibc >= 2.17) compatible.
+#    scipy >= 1.17 drops manylinux2014 in favour of manylinux_2_27/_2_28
+#    (glibc >= 2.28); scipy is therefore capped below 1.17 to preserve wheel
+#    availability on long-lived CI images. Lift the cap only if every target
+#    host satisfies glibc >= 2.28.
+#  * numpy is held below 2.5 because numpy >= 2.5 requires Python >= 3.12 and
+#    would silently drop 3.11 support. The numpy 2.x C-ABI is forward stable,
+#    so statsmodels/scipy binary wheels compiled against numpy 2.x remain valid.
+#  * pandas is held below 3.0. pandas 3.0.0 was released 2026-01-21, i.e. AFTER
+#    linearmodels 7.0 (2025-10-21) and statsmodels 0.14.6 (2025-12-05); neither
+#    upstream test matrix covers the pandas 3.x Copy-on-Write / string-dtype
+#    defaults. Panel estimation with pandas 3.x is therefore UNVALIDATED here.
+#
+#  ---------------------------------------------------------------------------
+#  INSTALLATION (deterministic)
+#  ---------------------------------------------------------------------------
+#    python -m venv .venv && . .venv/bin/activate      # Windows: .venv\Scripts\activate
+#    python -m pip install --upgrade pip==25.3
+#    python -m pip install --require-virtualenv -r requirements.txt
+#
+#  Strict-audit variant (no implicit dependency resolution permitted):
+#    python -m pip install --no-deps -r requirements.txt
+#  This file is a FULL transitive closure, so --no-deps is safe and is the
+#  recommended mode for regulated / audited reproductions.
+#
+#  ---------------------------------------------------------------------------
+#  PROVENANCE
+#  ---------------------------------------------------------------------------
+#  Closure resolved 2026-07-26 against PyPI for
+#  --python-version 3.11 --python-platform x86_64-manylinux2014.
+#  Runtime API surface (PanelOLS clustered SE, MultiIndex rolling correlation,
+#  mstats.winsorize, pydantic v2 field_validator/ConfigDict, sympy FOC
+#  differentiation, matplotlib Agg, hashlib/zipfile artifact packaging) was
+#  executed end-to-end and passed prior to publication of this manifest.
+# ==============================================================================#
+
+
+# ------------------------------------------------------------------------------
+# 1. DIRECT RUNTIME DEPENDENCIES  (imported explicitly by the module)
+# ------------------------------------------------------------------------------
+
+# `import numpy as np` — dense array algebra, RNG (default_rng), linear algebra
+# backing the log-linearised state-space solution and the variance decomposition.
+numpy==2.4.6
+
+# `import pandas as pd` — MultiIndex (country x quarter) panel construction,
+# rolling(8, min_periods=6).corr() herding proxy, temporal alignment/lagging.
+pandas==2.3.3
+
+# `from scipy.stats import norm` — Gaussian quantiles for inference bands.
+# `from scipy.stats.mstats import winsorize` — robustness-battery winsorisation
+# of the dependent variable.
+scipy==1.16.3
+
+# `import matplotlib` / `import matplotlib.pyplot as plt` — threshold phi*(dF)
+# and impulse-response figures under the headless 'Agg' backend.
+matplotlib==3.11.1
+
+# `import sympy as sp` — symbolic derivation of the household Euler equation,
+# labour-supply schedule, Tobin's q relation, and Proposition 1 variance result.
+sympy==1.14.0
+
+# `from pydantic import BaseModel, ConfigDict, ValidationError, field_validator`
+# — V2 schema, domain and mathematical-bound validation of calibration objects
+# (e.g. 0 <= phi <= 1, phi_pi > 1 Taylor principle, beta in (0,1)).
+pydantic==2.13.4
+
+# `from linearmodels.panel import PanelOLS` — within (entity fixed-effects)
+# estimation of the triple-interaction specification, equation (27), with
+# cluster-robust covariance (cluster_entity / cluster_time).
+linearmodels==7.0
+
+
+# ------------------------------------------------------------------------------
+# 2. TRANSITIVE CLOSURE  (pinned for bit-reproducible environments)
+#    Not imported directly; required by Section 1. Grouped by requiring parent.
+# ------------------------------------------------------------------------------
+
+# --- required by: linearmodels ------------------------------------------------
+# Regression engine supplying patsy design matrices and the OLS/covariance core.
+statsmodels==0.14.6
+# High-dimensional fixed-effect absorption used by PanelOLS.
+pyhdfe==0.2.0
+# Wilkinson-formula parser backing linearmodels' `from_formula` constructors.
+formulaic==1.2.2
+# Typing shims (`mypy_extensions.TypedDict`, VarArg) used in linearmodels stubs.
+mypy-extensions==1.1.0
+
+# --- required by: formulaic ---------------------------------------------------
+# Metaclass utilities for formulaic's plugin interfaces.
+interface-meta==2.0.1
+# Backend-agnostic dataframe abstraction layer.
+narwhals==2.24.0
+# Function/attribute proxying used by formulaic's lazy structures.
+wrapt==2.2.2
+
+# --- required by: statsmodels -------------------------------------------------
+# Design-matrix construction from R-style formulae.
+patsy==1.0.2
+
+# --- required by: sympy -------------------------------------------------------
+# Arbitrary-precision arithmetic backend. sympy 1.14.0 constrains mpmath<1.4;
+# do NOT upgrade to mpmath 1.4.x without also upgrading sympy.
+mpmath==1.3.0
+
+# --- required by: pydantic ----------------------------------------------------
+# Compiled validation core. pydantic 2.13.4 declares an EXACT pin
+# (pydantic-core==2.46.4); any deviation raises at import time.
+pydantic-core==2.46.4
+# `Annotated` metadata primitives (Ge/Le/Gt/Lt) used by constrained scalars.
+annotated-types==0.8.0
+# Runtime introspection of typing forms for V2 schema building.
+typing-inspection==0.4.2
+
+# --- required by: pydantic, formulaic ----------------------------------------
+# Backported typing constructs for the supported interpreter range.
+typing-extensions==4.16.0
+
+# --- required by: matplotlib --------------------------------------------------
+# Marching-squares contour engine.
+contourpy==1.3.3
+# Property-cycle composition for line/marker styling.
+cycler==0.12.1
+# Font subsetting and metrics for vector output.
+fonttools==4.63.0
+# Cassowary constraint solver for constrained/tight layouts.
+kiwisolver==1.5.0
+# Raster I/O for PNG artifact emission.
+pillow==12.3.0
+# Grammar for mathtext and style expressions.
+pyparsing==3.3.2
+
+# --- required by: matplotlib, statsmodels ------------------------------------
+# Version/marker parsing used in runtime capability checks.
+packaging==26.2
+
+# --- required by: pandas, matplotlib -----------------------------------------
+# Calendar arithmetic underpinning quarterly PeriodIndex -> DatetimeIndex
+# conversion (required: linearmodels rejects a PeriodIndex time dimension).
+python-dateutil==2.9.0.post0
+
+# --- required by: python-dateutil --------------------------------------------
+six==1.17.0
+
+# --- required by: pandas ------------------------------------------------------
+# Timezone database and legacy tz implementation for the 2000Q1-2024Q4 window.
+pytz==2026.3.post1
+tzdata==2026.3
+
+
+# ------------------------------------------------------------------------------
+# 3. STANDARD-LIBRARY INVENTORY — NO PIN REQUIRED, NO PyPI DISTRIBUTION
+#    Recorded for audit completeness: every import in the module's header is
+#    accounted for either here or in Sections 1-2. Installing PyPI packages of
+#    the same name (e.g. `types`, `copy`, `re`) is a supply-chain hazard and is
+#    explicitly prohibited.
+# ------------------------------------------------------------------------------
+#   copy            — deep copies of calibration dictionaries
+#   dataclasses     — @dataclass result containers
+#   datetime        — run timestamps; `from datetime import datetime`
+#   hashlib         — SHA-256 reproducibility digests
+#   inspect         — source introspection for the self-packaging pipeline
+#   io              — in-memory byte/text buffers
+#   json            — deterministic (sort_keys=True) serialisation
+#   logging         — module-level audit trail
+#   math            — scalar transcendentals
+#   os              — path and environment handling
+#   platform        — interpreter/OS fingerprint in the provenance record
+#   re              — identifier and series-code parsing
+#   subprocess      — external tool invocation in packaging steps
+#   sys             — stdout stream handle for the logger; version guards
+#   tempfile        — scratch directories for artifact assembly
+#   types           — dynamic module/namespace construction
+#   typing          — Any, Callable, Dict, List, Optional, Set, TYPE_CHECKING,
+#                     Tuple, Union, and the TYPE_CHECKING guard
+#   unittest.mock   — `from unittest.mock import patch`, `from unittest import
+#                     mock as _mock` for the offline/deterministic test harness
+#   zipfile         — reproducible artifact bundle emission
+#
+# NOTE: the `matplotlib.use('Agg')` call must precede the first pyplot import in
+# any downstream entry point; it is already enforced in the module header.
+
+
+# ------------------------------------------------------------------------------
+# 4. OPTIONAL — QUALITY-ASSURANCE TOOLCHAIN (intentionally NOT installed by
+#    default; keep runtime and dev closures disjoint). Move to requirements-dev.txt.
+# ------------------------------------------------------------------------------
+# pytest==8.4.2            # unit tests for the proposition and pipeline layers
+# pytest-cov==7.0.0        # coverage instrumentation
+# black==25.9.0            # PEP 8 / opinionated formatting
+# ruff==0.14.5             # lint + import hygiene (PEP 8, pyflakes, isort)
+# mypy==1.18.2             # static verification of the declared type hints
+# pip-audit==2.9.0         # CVE audit of the pinned closure
