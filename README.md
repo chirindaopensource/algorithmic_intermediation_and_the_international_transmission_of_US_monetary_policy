@@ -334,7 +334,7 @@ if __name__ == "__main__":
 
 ### **Summary of the Execution Flow**
 
-1.  **Configuration Loading & Cryptographic Freezing:** The `load_study_configuration` helper reads `config.yaml`. The pipeline validates it against Pydantic V2 schemas and embeds a canonical SHA-256 hash.
+1.  **Configuration Loading & Cryptographic Freezing:** The `load_study_configuration` helper reads `config.yaml`. The pipeline validates it against Pydantic V2 schemas (`ModelParameters`, `CountryPanel`, `MethodConfig`, `Reproducibility`) and embeds a canonical SHA-256 hash.
 2.  **Theoretical Derivation & Proposition Proofs:** SymPy symbolically constructs the intertemporal Lagrangian, derives household and firm FOCs, applies Sun's (2006) exact Law of Large Numbers for a continuum to obtain aggregate algorithmic lending ($L_t^A$), and proves Propositions 1–3 analytically.
 3.  **Raw Data Validation & Cleansing:** The pipeline enforces structural column schemas, data types, and Table 3 country coverage. It computes $Y_{it} = \text{Value\\_USD} / 10^9$, converts daily VIX closes to quarterly means, constructs the binary $\text{Crisis}_t = \mathbb{I}(\text{VIX} > 30)$ dummy, and sign-flips high-frequency monetary surprises ($r_t = - \text{Surprise\\_bps} / 100$).
 4.  **Herding Proxy Construction & Panel Assembly:** External asset changes ($\Delta X_{it}$) are correlated against the global cross-sectional benchmark over an 8-quarter rolling window (requiring $\ge 6$ pairs) and lagged by 1 quarter ($A\_herding_{i,t-1}$). Features are inner-joined onto a `(Country_ISO3, Period)` MultiIndex panel, generating the full interaction tree exogenously.
