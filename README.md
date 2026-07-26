@@ -362,6 +362,7 @@ algorithmic_intermediation_and_the_international_transmission_of_US_monetary_pol
 │
 ├── algorithmic_intermediation_and_the_international_transmission_of_US_monetary_policy_draft.ipynb
 ├── config.yaml                                                                 
+├── requirements.txt                                                            
 │
 ├── pipeline_output_artifacts/                                                  
 │   ├── table_5.csv
@@ -375,7 +376,7 @@ algorithmic_intermediation_and_the_international_transmission_of_US_monetary_pol
 │   └── repro_bundle_<hash>_<timestamp>.zip
 │
 ├── LICENSE                                                                     
-└── README.md                                                                   
+└── README.md                                                               
 ```
 
 ## Customization
