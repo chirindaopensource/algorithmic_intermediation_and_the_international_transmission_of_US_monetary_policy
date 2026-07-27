@@ -611,3 +611,7 @@ For the implementation itself, you may cite this repository:
 
 -   Credit to **Fernando Toledo, Luis Dimotta Bré, and Gabriel Montes-Rojas** for the foundational theoretical framework, the rigorous application of DSGE modeling to non-bank financial intermediation, and the synthesis of the state-dependent amplification mechanism.
 -   This project is built upon the exceptional tools provided by the open-source community. Sincere thanks to the developers of the scientific Python ecosystem, particularly the **NumPy**, **Pandas**, **SymPy**, **linearmodels**, and **Pydantic** contributors.
+
+--
+
+*This README was generated based on the structure and content of the `algorithmic_intermediation_and_the_international_transmission_of_US_monetary_policy_draft.ipynb` notebook and follows best practices for research software documentation.*
